@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Side vs. Side — 1v1 Trivia Tug-of-War</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0a0c10;
+      --bg-card: #11141c;
+      --bg-elevated: #171c26;
+      --border-hairline: #232936;
+      --accent-men: #38bdf8;
+      --accent-women: #fb7185;
+      --accent-open: #34d399;
+    }
+    html, body {
+      background-color: var(--bg-base);
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card-surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+    }
+    .btn-press {
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-press:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+    .bar-smooth {
+      transition: width 0.1s linear;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.88); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center px-3 py-5 sm:py-8">
+
+  <main class="w-full max-w-md flex flex-col gap-4">
+
+    <!-- Header -->
+    <header class="flex items-start justify-between gap-3 px-1">
+      <div>
+        <div class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          Live 1v1 General Knowledge
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white leading-tight">
+          Side vs. Side
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">5 questions · 10s each · max 500 pts</p>
+      </div>
+      <div class="inline-flex p-0.5 rounded-lg bg-[#11141c] border border-[#232936] shrink-0" role="tablist">
+        <button id="toggleAllTime" type="button" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors bg-[#232936] text-white">
+          All-Time
+        </button>
+        <button id="toggleToday" type="button" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors text-slate-400 hover:text-slate-200">
+          Today
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Global Tug-of-War Meter -->
+    <section class="card-surface rounded-2xl p-4 flex flex-col gap-3" aria-label="Global Tug-of-War Win Rate">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Fair Win Rate %</span>
+        <span id="boardScopeLabel" class="text-[11px] text-slate-500 font-medium">All-Time</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="flex flex-col">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span class="text-xs font-semibold text-slate-200">Men</span>
+          </div>
+          <span id="menWinRate" class="text-2xl font-extrabold text-sky-400 tabular-nums mt-0.5">--%</span>
+          <span id="menRounds" class="text-[11px] text-slate-500 tabular-nums">-- rounds</span>
+        </div>
+
+        <div class="flex flex-col items-end text-right">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-200">Women</span>
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+          </div>
+          <span id="womenWinRate" class="text-2xl font-extrabold text-rose-400 tabular-nums mt-0.5">--%</span>
+          <span id="womenRounds" class="text-[11px] text-slate-500 tabular-nums">-- rounds</span>
+        </div>
+      </div>
+
+      <div class="relative w-full h-3 rounded-full overflow-hidden bg-[#1a202c] flex">
+        <div id="tugBarMen" class="h-full bg-sky-400 transition-all duration-500 ease-out" style="width: 50%"></div>
+        <div class="w-[2px] h-full bg-[#0a0c10] z-10 shrink-0"></div>
+        <div id="tugBarWomen" class="h-full bg-rose-400 transition-all duration-500 ease-out" style="width: 50%"></div>
+      </div>
+
+      <div class="pt-2 border-t border-[#232936] flex items-center justify-between text-[11px]">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="font-semibold text-slate-300">Open / Neutral</span>
+        </div>
+        <span id="openStats" class="text-slate-400 tabular-nums">--% · -- rounds</span>
+      </div>
+    </section>
+
+    <!-- VIEW 1: LANDING / SIDE SELECTION -->
+    <section id="landingView" class="card-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-bold text-white">Choose your side</h2>
+          <span id="lockBadge" class="hidden text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#171c26] text-slate-300 border border-[#2c3444]">
+            Locked for session
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-side="men" class="side-btn btn-press rounded-xl p-3 border border-[#232936] bg-[#171c26] flex flex-col items-center gap-1 focus:outline-none">
+            <span class="text-sm font-bold text-sky-400">Men</span>
+            <span class="text-[10px] text-slate-400">Team Cyan</span>
+          </button>
+
+          <button type="button" data-side="women" class="side-btn btn-press rounded-xl p-3 border border-[#232936] bg-[#171c26] flex flex-col items-center gap-1 focus:outline-none">
+            <span class="text-sm font-bold text-rose-400">Women</span>
+            <span class="text-[10px] text-slate-400">Team Coral</span>
+          </button>
+
+          <button type="button" data-side="open" class="side-btn btn-press rounded-xl p-3 border border-[#232936] bg-[#171c26] flex flex-col items-center gap-1 focus:outline-none">
+            <span class="text-sm font-bold text-emerald-400">Open</span>
+            <span class="text-[10px] text-slate-400">Neutral</span>
+          </button>
+        </div>
+
+        <p id="lockNote" class="text-[11px] text-slate-500 mt-2">
+          Both players get the exact same 5 questions. Answers reveal only when the 10s timer ends.
+        </p>
+      </div>
+
+      <button id="playMatchBtn" type="button" class="btn-press w-full py-3.5 rounded-xl bg-white text-[#0a0c10] font-extrabold text-sm tracking-tight hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed">
+        Play 1v1 Match
+      </button>
+
+      <div class="grid grid-cols-3 gap-2 pt-1 text-center text-[10px] text-slate-400">
+        <div class="rounded-lg bg-[#171c26] border border-[#232936] py-2 px-1">
+          <div class="font-bold text-slate-200">10s Timer</div>
+          <div>Lock in early</div>
+        </div>
+        <div class="rounded-lg bg-[#171c26] border border-[#232936] py-2 px-1">
+          <div class="font-bold text-slate-200">50–100 pts</div>
+          <div>Speed bonus</div>
+        </div>
+        <div class="rounded-lg bg-[#171c26] border border-[#232936] py-2 px-1">
+          <div class="font-bold text-slate-200">3s Reveal</div>
+          <div>Simultaneous</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: BRIEF 1.5s MATCHED BANNER -->
+    <section id="matchedView" class="hidden card-surface rounded-2xl p-6 text-center flex flex-col items-center gap-4 pop-in">
+      <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-400">
+        Matched!
+      </div>
+      <div class="w-full grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div class="rounded-xl bg-[#171c26] border border-[#232936] p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">You</div>
+          <div id="matchedPlayerSide" class="text-base font-extrabold text-sky-400 mt-0.5">Man</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Ready</div>
+        </div>
+        <div class="text-xs font-extrabold text-slate-500">VS</div>
+        <div class="rounded-xl bg-[#171c26] border border-[#232936] p-3">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Opponent</div>
+          <div id="matchedOppSide" class="text-base font-extrabold text-rose-400 mt-0.5">Woman</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Anonymous</div>
+        </div>
+      </div>
+      <p class="text-xs text-slate-400">Loading 5 shared general knowledge questions...</p>
+    </section>
+
+    <!-- VIEW 3: ACTIVE 1v1 MATCH -->
+    <section id="quizView" class="hidden card-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+      <!-- Live 1v1 Scoreboard Header -->
+      <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pb-3 border-b border-[#232936]">
+        <div class="flex flex-col">
+          <div class="flex items-center gap-1.5">
+            <span id="hudPlayerDot" class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <span class="text-[11px] font-bold text-slate-200">YOU</span>
+          </div>
+          <div class="flex items-baseline gap-1.5 mt-0.5">
+            <span id="hudPlayerScore" class="text-xl font-extrabold text-white tabular-nums">0</span>
+            <span id="hudPlayerDelta" class="hidden text-xs font-bold tabular-nums"></span>
+          </div>
+        </div>
+
+        <div class="text-center px-2">
+          <span id="hudQuestionNum" class="text-[11px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-[#171c26] border border-[#232936] text-slate-300 tabular-nums">
+            Q1 / 5
+          </span>
+        </div>
+
+        <div class="flex flex-col items-end text-right">
+          <div class="flex items-center gap-1.5">
+            <span id="hudOppName" class="text-[11px] font-bold text-slate-300 uppercase">OPPONENT</span>
+            <span id="hudOppDot" class="w-2 h-2 rounded-full bg-rose-400"></span>
+          </div>
+          <div class="flex items-baseline gap-1.5 mt-0.5">
+            <span id="hudOppDelta" class="hidden text-xs font-bold tabular-nums"></span>
+            <span id="hudOppScore" class="text-xl font-extrabold text-white tabular-nums">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar Only (no numeric seconds; hidden completely during reveal) -->
+      <div id="progressSection" class="flex flex-col gap-1.5">
+        <div class="w-full h-2 rounded-full bg-[#1a202c] overflow-hidden">
+          <div id="timerBar" class="bar-smooth h-full bg-white rounded-full" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Lock-in Status Indicators (No spoilers!) -->
+      <div class="flex items-center justify-between gap-2 min-h-[22px]">
+        <span id="playerLockBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-600">
+          Locked in — waiting...
+        </span>
+        <span id="oppLockBadge" class="hidden text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#171c26] text-amber-300 border border-amber-500/30 ml-auto">
+          Opponent locked in
+        </span>
+      </div>
+
+      <!-- Question Text -->
+      <h2 id="questionText" class="text-base sm:text-lg font-bold text-white leading-snug py-0.5">
+        Loading question...
+      </h2>
+
+      <!-- 4 Multiple Choice Options -->
+      <div id="optionsContainer" class="flex flex-col gap-2.5"></div>
+
+      <!-- 3-second Reveal Summary Banner (no timer/countdown shown) -->
+      <div id="revealBanner" class="hidden rounded-xl bg-[#171c26] border border-[#2c3444] px-3.5 py-2.5 flex items-center justify-center text-xs">
+        <span id="revealSummaryText" class="font-semibold text-slate-200">Round complete</span>
+      </div>
+    </section>
+
+    <!-- VIEW 4: FINAL 1v1 RESULTS -->
+    <section id="resultView" class="hidden card-surface rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+      <div class="text-center pb-3 border-b border-[#232936]">
+        <div id="resultBadge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          Victory
+        </div>
+        <div class="flex items-center justify-center gap-4">
+          <div class="text-center">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">You</div>
+            <div id="finalPlayerScore" class="text-3xl font-extrabold text-white tabular-nums">0</div>
+          </div>
+          <div class="text-sm font-bold text-slate-500">vs</div>
+          <div class="text-center">
+            <div id="finalOppLabel" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Opponent</div>
+            <div id="finalOppScore" class="text-3xl font-extrabold text-white tabular-nums">0</div>
+          </div>
+        </div>
+        <p id="resultSubtext" class="text-xs text-slate-400 mt-1.5">
+          Out of 500 possible points. Win Rate % updated.
+        </p>
+      </div>
+
+      <!-- Round-by-Round Breakdown -->
+      <div class="bg-[#171c26] border border-[#232936] rounded-xl p-3">
+        <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400 pb-2 mb-1 border-b border-[#232936]">
+          <span>Round</span>
+          <span>You (pts / time)</span>
+          <span>Opp (pts / time)</span>
+        </div>
+        <div id="breakdownList" class="flex flex-col divide-y divide-[#232936] text-xs"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="copyShareBtn" type="button" class="btn-press py-3 rounded-xl bg-[#171c26] border border-[#2c3444] text-slate-100 font-semibold text-xs hover:bg-[#202634]">
+          Copy Share Card
+        </button>
+        <button id="playAgainBtn" type="button" class="btn-press py-3 rounded-xl bg-white text-[#0a0c10] font-bold text-xs hover:bg-slate-200">
+          Play Again
+        </button>
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-500 px-2 pb-4">
+      Points apply strictly to each 1v1 match and updating Win Rate %. Stored locally (ready for Netlify Blobs).
+    </footer>
+  </main>
+
+  <!-- Toast (no alert()) -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-white text-[#0a0c10] text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    Copied!
+  </div>
+
+  <script>
+    /**
+     * SIDE VS. SIDE — 1v1 General Knowledge Trivia Tug-of-War
+     * Single-file build backed by localStorage (easy swap to Netlify Blobs).
+     */
+
+    const STORAGE_KEY = 'svs_1v1_stats_v2';
+    const SIDE_LOCK_KEY = 'svs_1v1_locked_side_v2';
+    const QUESTIONS_PER_MATCH = 5;
+    const QUESTION_DURATION_SEC = 10;
+    const REVEAL_PAUSE_SEC = 3;
+
+    // 28 diverse general knowledge questions (4 options each)
+    const GENERAL_QUESTIONS = [
+      { q: 'Which planet has the shortest day (fastest rotation on its axis)?', opts: ['Jupiter', 'Mercury', 'Mars', 'Neptune'], a: 0 },
+      { q: 'What is the chemical symbol for gold?', opts: ['Gd', 'Au', 'Ag', 'Go'], a: 1 },
+      { q: 'Which country has the most natural lakes in the world?', opts: ['Finland', 'Canada', 'Russia', 'Brazil'], a: 1 },
+      { q: 'What is the capital city of Australia?', opts: ['Sydney', 'Melbourne', 'Canberra', 'Perth'], a: 2 },
+      { q: 'Roughly what percentage of Earth’s atmosphere is nitrogen?', opts: ['21%', '50%', '78%', '92%'], a: 2 },
+      { q: 'Which continent is the only one with land in all four hemispheres?', opts: ['Asia', 'Africa', 'South America', 'Europe'], a: 1 },
+      { q: 'Which organ in the human body produces insulin?', opts: ['Liver', 'Kidney', 'Pancreas', 'Stomach'], a: 2 },
+      { q: 'Mount Kilimanjaro is located in which country?', opts: ['Kenya', 'Tanzania', 'Uganda', 'Ethiopia'], a: 1 },
+      { q: 'A bat and a ball cost $1.10 total. The bat costs $1.00 more than the ball. How much is the ball?', opts: ['$0.10', '$0.05', '$0.15', '$0.01'], a: 1 },
+      { q: 'Which river flows through the most countries?', opts: ['Nile', 'Amazon', 'Danube', 'Mekong'], a: 2 },
+      { q: 'What is the hardest naturally occurring substance on Earth?', opts: ['Quartz', 'Diamond', 'Titanium', 'Topaz'], a: 1 },
+      { q: 'Which metal is liquid at standard room temperature?', opts: ['Lead', 'Zinc', 'Mercury', 'Gallium'], a: 2 },
+      { q: 'At what temperature are Celsius and Fahrenheit equal?', opts: ['0°', '-40°', '-32°', '100°'], a: 1 },
+      { q: 'Which desert is the largest hot desert on Earth?', opts: ['Gobi', 'Arabian', 'Kalahari', 'Sahara'], a: 3 },
+      { q: 'How many degrees are in the interior angles of a triangle?', opts: ['90°', '180°', '270°', '360°'], a: 1 },
+      { q: 'What does "HTTP" stand for in a web address?', opts: ['HyperText Transfer Protocol', 'High Tech Text Process', 'Hyperlink Transfer Path', 'Host Text Transfer Port'], a: 0 },
+      { q: 'Which vitamin is most associated with sunlight exposure?', opts: ['Vitamin C', 'Vitamin B12', 'Vitamin D', 'Vitamin A'], a: 2 },
+      { q: 'Which ocean is the deepest on Earth?', opts: ['Atlantic', 'Indian', 'Arctic', 'Pacific'], a: 3 },
+      { q: 'Who painted the Mona Lisa?', opts: ['Michelangelo', 'Leonardo da Vinci', 'Raphael', 'Van Gogh'], a: 1 },
+      { q: 'How many bones are in the adult human body?', opts: ['186', '206', '214', '226'], a: 1 },
+      { q: 'Which gas do plants absorb from the atmosphere during photosynthesis?', opts: ['Oxygen', 'Nitrogen', 'Carbon dioxide', 'Argon'], a: 2 },
+      { q: 'What is the smallest prime number?', opts: ['0', '1', '2', '3'], a: 2 },
+      { q: 'In which city is the famous Colosseum located?', opts: ['Athens', 'Rome', 'Naples', 'Florence'], a: 1 },
+      { q: 'Which element has the atomic number 1?', opts: ['Helium', 'Oxygen', 'Hydrogen', 'Carbon'], a: 2 },
+      { q: 'What is the largest mammal ever known to have lived?', opts: ['African elephant', 'Blue whale', 'Sperm whale', 'Colossal squid'], a: 1 },
+      { q: 'How many continents are commonly recognized on Earth?', opts: ['5', '6', '7', '8'], a: 2 },
+      { q: 'Which currency is used in Japan?', opts: ['Won', 'Yuan', 'Yen', 'Ringgit'], a: 2 },
+      { q: 'What instrument measures atmospheric pressure?', opts: ['Thermometer', 'Barometer', 'Hygrometer', 'Altimeter'], a: 1 }
+    ];
+
+    function getTodayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function createInitialStats() {
+      return {
+        allTime: {
+          men:   { wins: 84, valid_rounds: 140 },
+          women: { wins: 76, valid_rounds: 124 },
+          open:  { wins: 12, valid_rounds: 21 }
+        },
+        daily: {
+          date: getTodayKey(),
+          men:   { wins: 16, valid_rounds: 27 },
+          women: { wins: 15, valid_rounds: 25 },
+          open:  { wins: 3,  valid_rounds: 5 }
+        }
+      };
+    }
+
+    function loadStats() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialStats();
+        const parsed = JSON.parse(raw);
+        if (!parsed.daily || parsed.daily.date !== getTodayKey()) {
+          parsed.daily = {
+            date: getTodayKey(),
+            men:   { wins: 0, valid_rounds: 0 },
+            women: { wins: 0, valid_rounds: 0 },
+            open:  { wins: 0, valid_rounds: 0 }
+          };
+        }
+        return parsed;
+      } catch {
+        return createInitialStats();
+      }
+    }
+
+    function saveStats() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stats));
+      } catch {}
+    }
+
+    // ---- APP STATE ----
+    let stats = loadStats();
+    let timeframe = 'allTime';
+    let selectedSide = localStorage.getItem(SIDE_LOCK_KEY) || null;
+
+    let matchQuestions = [];
+    let currentIndex = 0;
+    let playerSide = 'men';
+    let oppSide = 'women';
+    let playerTotal = 0;
+    let oppTotal = 0;
+    let roundHistory = [];
+
+    // Per-question state
+    let questionInterval = null;
+    let revealTimeout = null;
+    let qStartMs = 0;
+    let playerChoice = null;
+    let playerElapsedSec = null;
+    let oppChoice = null;
+    let oppLockDelaySec = 0;
+    let oppLockedShown = false;
+    let isRevealed = false;
+
+    // ---- DOM REFS ----
+    const els = {
+      toggleAllTime: document.getElementById('toggleAllTime'),
+      toggleToday: document.getElementById('toggleToday'),
+      boardScopeLabel: document.getElementById('boardScopeLabel'),
+      menWinRate: document.getElementById('menWinRate'),
+      menRounds: document.getElementById('menRounds'),
+      womenWinRate: document.getElementById('womenWinRate'),
+      womenRounds: document.getElementById('womenRounds'),
+      tugBarMen: document.getElementById('tugBarMen'),
+      tugBarWomen: document.getElementById('tugBarWomen'),
+      openStats: document.getElementById('openStats'),
+
+      landingView: document.getElementById('landingView'),
+      matchedView: document.getElementById('matchedView'),
+      quizView: document.getElementById('quizView'),
+      resultView: document.getElementById('resultView'),
+
+      sideBtns: Array.from(document.querySelectorAll('.side-btn')),
+      lockBadge: document.getElementById('lockBadge'),
+      lockNote: document.getElementById('lockNote'),
+      playMatchBtn: document.getElementById('playMatchBtn'),
+
+      matchedPlayerSide: document.getElementById('matchedPlayerSide'),
+      matchedOppSide: document.getElementById('matchedOppSide'),
+
+      hudPlayerDot: document.getElementById('hudPlayerDot'),
+      hudPlayerScore: document.getElementById('hudPlayerScore'),
+      hudPlayerDelta: document.getElementById('hudPlayerDelta'),
+      hudQuestionNum: document.getElementById('hudQuestionNum'),
+      hudOppDot: document.getElementById('hudOppDot'),
+      hudOppName: document.getElementById('hudOppName'),
+      hudOppScore: document.getElementById('hudOppScore'),
+      hudOppDelta: document.getElementById('hudOppDelta'),
+
+      progressSection: document.getElementById('progressSection'),
+      timerBar: document.getElementById('timerBar'),
+      playerLockBadge: document.getElementById('playerLockBadge'),
+      oppLockBadge: document.getElementById('oppLockBadge'),
+      questionText: document.getElementById('questionText'),
+      optionsContainer: document.getElementById('optionsContainer'),
+      revealBanner: document.getElementById('revealBanner'),
+      revealSummaryText: document.getElementById('revealSummaryText'),
+
+      resultBadge: document.getElementById('resultBadge'),
+      finalPlayerScore: document.getElementById('finalPlayerScore'),
+      finalOppScore: document.getElementById('finalOppScore'),
+      finalOppLabel: document.getElementById('finalOppLabel'),
+      resultSubtext: document.getElementById('resultSubtext'),
+      breakdownList: document.getElementById('breakdownList'),
+      copyShareBtn: document.getElementById('copyShareBtn'),
+      playAgainBtn: document.getElementById('playAgainBtn'),
+      toast: document.getElementById('toast')
+    };
+
+    // ---- HELPERS ----
+    function sideMeta(side) {
+      if (side === 'men') return { label: 'Men', text: 'text-sky-400', bg: 'bg-sky-400', border: 'border-sky-400' };
+      if (side === 'women') return { label: 'Women', text: 'text-rose-400', bg: 'bg-rose-400', border: 'border-rose-400' };
+      return { label: 'Open', text: 'text-emerald-400', bg: 'bg-emerald-400', border: 'border-emerald-400' };
+    }
+
+    function winRate(cohort) {
+      if (!cohort || cohort.valid_rounds === 0) return 0;
+      return Math.round((cohort.wins / cohort.valid_rounds) * 100);
+    }
+
+    function calcPoints(isCorrect, elapsedSec) {
+      if (!isCorrect || elapsedSec === null) return 0;
+      const clampedElapsed = Math.max(0, Math.min(QUESTION_DURATION_SEC, elapsedSec));
+      const raw = Math.round(50 + 50 * ((QUESTION_DURATION_SEC - clampedElapsed) / QUESTION_DURATION_SEC));
+      return Math.max(50, Math.min(100, raw));
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove('opacity-0');
+      setTimeout(() => els.toast.classList.add('opacity-0'), 1800);
+    }
+
+    function clearTimers() {
+      if (questionInterval) { clearInterval(questionInterval); questionInterval = null; }
+      if (revealTimeout) { clearTimeout(revealTimeout); revealTimeout = null; }
+    }
+
+    // ---- RENDER BOARD ----
+    function renderBoard() {
+      const bucket = stats[timeframe];
+      const mWR = winRate(bucket.men);
+      const wWR = winRate(bucket.women);
+      const oWR = winRate(bucket.open);
+
+      els.boardScopeLabel.textContent = timeframe === 'allTime' ? 'All-Time' : 'Today';
+      els.menWinRate.textContent = bucket.men.valid_rounds ? `${mWR}%` : '--%';
+      els.menRounds.textContent = `${bucket.men.valid_rounds.toLocaleString()} rounds`;
+      els.womenWinRate.textContent = bucket.women.valid_rounds ? `${wWR}%` : '--%';
+      els.womenRounds.textContent = `${bucket.women.valid_rounds.toLocaleString()} rounds`;
+
+      const sum = mWR + wWR;
+      const menPct = sum > 0 ? (mWR / sum) * 100 : 50;
+      els.tugBarMen.style.width = `${menPct}%`;
+      els.tugBarWomen.style.width = `${100 - menPct}%`;
+
+      els.openStats.textContent = `${oWR}% win rate · ${bucket.open.valid_rounds.toLocaleString()} rounds`;
+    }
+
+    function renderSideSelection() {
+      const locked = localStorage.getItem(SIDE_LOCK_KEY);
+      if (locked) {
+        selectedSide = locked;
+        els.lockBadge.classList.remove('hidden');
+        els.lockNote.textContent = `Locked to ${sideMeta(locked).label} for this session.`;
+      }
+
+      els.sideBtns.forEach(btn => {
+        const s = btn.dataset.side;
+        const active = s === selectedSide;
+        const meta = sideMeta(s);
+
+        btn.classList.toggle('border-[#232936]', !active);
+        btn.classList.toggle(meta.border, active);
+        btn.classList.toggle('bg-[#1d2433]', active);
+        btn.classList.toggle('bg-[#171c26]', !active);
+
+        if (locked && s !== locked) {
+          btn.disabled = true;
+          btn.classList.add('opacity-40', 'cursor-not-allowed');
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('opacity-40', 'cursor-not-allowed');
+        }
+      });
+
+      els.playMatchBtn.disabled = !selectedSide;
+    }
+
+    // ---- MATCHMAKING ----
+    function startMatchmaking() {
+      if (!selectedSide) return;
+      clearTimers();
+
+      if (!localStorage.getItem(SIDE_LOCK_KEY)) {
+        localStorage.setItem(SIDE_LOCK_KEY, selectedSide);
+      }
+
+      playerSide = selectedSide;
+      if (playerSide === 'men') oppSide = 'women';
+      else if (playerSide === 'women') oppSide = 'men';
+      else oppSide = Math.random() < 0.5 ? 'men' : 'women';
+
+      matchQuestions = shuffle(GENERAL_QUESTIONS).slice(0, QUESTIONS_PER_MATCH);
+      currentIndex = 0;
+      playerTotal = 0;
+      oppTotal = 0;
+      roundHistory = [];
+
+      // Show brief 1.5s anonymous "Matched!" banner
+      const pMeta = sideMeta(playerSide);
+      const oMeta = sideMeta(oppSide);
+      els.matchedPlayerSide.textContent = pMeta.label;
+      els.matchedPlayerSide.className = `text-base font-extrabold mt-0.5 ${pMeta.text}`;
+      els.matchedOppSide.textContent = oMeta.label;
+      els.matchedOppSide.className = `text-base font-extrabold mt-0.5 ${oMeta.text}`;
+
+      els.landingView.classList.add('hidden');
+      els.resultView.classList.add('hidden');
+      els.quizView.classList.add('hidden');
+      els.matchedView.classList.remove('hidden');
+
+      // Setup quiz HUD colors with anonymous label
+      els.hudPlayerDot.className = `w-2 h-2 rounded-full ${pMeta.bg}`;
+      els.hudOppDot.className = `w-2 h-2 rounded-full ${oMeta.bg}`;
+      els.hudOppName.textContent = oMeta.label;
+      els.hudPlayerScore.textContent = '0';
+      els.hudOppScore.textContent = '0';
+
+      setTimeout(() => {
+        els.matchedView.classList.add('hidden');
+        els.quizView.classList.remove('hidden');
+        startQuestion();
+      }, 1500);
+    }
+
+    // ---- QUESTION LOOP ----
+    function startQuestion() {
+      clearTimers();
+      isRevealed = false;
+      playerChoice = null;
+      playerElapsedSec = null;
+      oppLockedShown = false;
+
+      const item = matchQuestions[currentIndex];
+      // Simulate opponent's decision & realistic lock time (1.8s – 8.5s)
+      oppLockDelaySec = Number((1.8 + Math.random() * 6.7).toFixed(1));
+      const oppCorrect = Math.random() < 0.66; // realistic general knowledge accuracy
+      if (oppCorrect) {
+        oppChoice = item.a;
+      } else {
+        const wrongChoices = [0, 1, 2, 3].filter(i => i !== item.a);
+        oppChoice = wrongChoices[Math.floor(Math.random() * wrongChoices.length)];
+      }
+
+      // Reset UI
+      els.hudQuestionNum.textContent = `Q${currentIndex + 1} / ${QUESTIONS_PER_MATCH}`;
+      els.hudPlayerDelta.classList.add('hidden');
+      els.hudOppDelta.classList.add('hidden');
+      els.playerLockBadge.classList.add('hidden');
+      els.oppLockBadge.classList.add('hidden');
+      els.revealBanner.classList.add('hidden');
+      els.progressSection.classList.remove('hidden');
+      els.timerBar.style.width = '100%';
+      els.timerBar.className = 'bar-smooth h-full bg-white rounded-full';
+      els.questionText.textContent = item.q;
+
+      // Render 4 options
+      els.optionsContainer.innerHTML = '';
+      item.opts.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.idx = idx;
+        btn.className = 'opt-btn btn-press w-full text-left px-3.5 py-3.5 rounded-xl border border-[#2a3140] bg-[#171c26] text-sm font-medium text-slate-100 hover:border-slate-400 flex items-center justify-between gap-2';
+        btn.innerHTML = `
+          <span class="opt-text">${optText}</span>
+          <span class="opt-badges flex items-center gap-1 shrink-0"></span>
+        `;
+        btn.addEventListener('click', () => lockPlayerAnswer(idx));
+        els.optionsContainer.appendChild(btn);
+      });
+
+      // Start strict 10-second timer
+      qStartMs = performance.now();
+      questionInterval = setInterval(() => {
+        const elapsedSec = (performance.now() - qStartMs) / 1000;
+        const remainingSec = Math.max(0, QUESTION_DURATION_SEC - elapsedSec);
+        const pct = (remainingSec / QUESTION_DURATION_SEC) * 100;
+
+        els.timerBar.style.width = `${pct}%`;
+        if (remainingSec <= 3 && remainingSec > 0) {
+          els.timerBar.className = 'bar-smooth h-full bg-amber-400 rounded-full';
+        }
+
+        // Show subtle "Opponent locked in" indicator without revealing their choice
+        if (!oppLockedShown && elapsedSec >= oppLockDelaySec) {
+          oppLockedShown = true;
+          els.oppLockBadge.classList.remove('hidden');
+        }
+
+        // Strict rule: ONLY reveal when timer hits 0
+        if (remainingSec <= 0) {
+          clearInterval(questionInterval);
+          questionInterval = null;
+          enterRevealPhase();
+        }
+      }, 60);
+    }
+
+    function lockPlayerAnswer(idx) {
+      if (isRevealed || playerChoice !== null) return;
+      playerChoice = idx;
+      playerElapsedSec = Number(Math.min(QUESTION_DURATION_SEC, (performance.now() - qStartMs) / 1000).toFixed(2));
+
+      const btns = Array.from(els.optionsContainer.querySelectorAll('.opt-btn'));
+      btns.forEach((btn, i) => {
+        btn.disabled = true;
+        if (i === idx) {
+          btn.className = 'opt-btn w-full text-left px-3.5 py-3.5 rounded-xl border border-white bg-[#232b3b] text-sm font-semibold text-white flex items-center justify-between gap-2';
+        } else {
+          btn.className = 'opt-btn w-full text-left px-3.5 py-3.5 rounded-xl border border-[#1f2531] bg-[#141821] text-sm font-medium text-slate-500 flex items-center justify-between gap-2';
+        }
+      });
+
+      els.playerLockBadge.classList.remove('hidden');
+    }
+
+    // ---- REVEAL & 3-SECOND PAUSE ----
+    function enterRevealPhase() {
+      isRevealed = true;
+      const item = matchQuestions[currentIndex];
+      const correctIdx = item.a;
+
+      const playerCorrect = playerChoice === correctIdx;
+      const oppCorrect = oppChoice === correctIdx;
+
+      const pPts = calcPoints(playerCorrect, playerElapsedSec);
+      const oPts = calcPoints(oppCorrect, oppLockDelaySec);
+
+      playerTotal += pPts;
+      oppTotal += oPts;
+
+      roundHistory.push({
+        qNum: currentIndex + 1,
+        pPts,
+        pTime: playerElapsedSec !== null ? `${playerElapsedSec.toFixed(1)}s` : '—',
+        pCorrect: playerCorrect,
+        oPts,
+        oTime: `${oppLockDelaySec.toFixed(1)}s`,
+        oCorrect: oppCorrect
+      });
+
+      // Animate scores & increments
+      els.hudPlayerScore.textContent = playerTotal;
+      els.hudOppScore.textContent = oppTotal;
+
+      els.hudPlayerDelta.textContent = `+${pPts}`;
+      els.hudPlayerDelta.className = `text-xs font-extrabold tabular-nums pop-in ${pPts > 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      els.hudPlayerDelta.classList.remove('hidden');
+
+      els.hudOppDelta.textContent = `+${oPts}`;
+      els.hudOppDelta.className = `text-xs font-extrabold tabular-nums pop-in ${oPts > 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      els.hudOppDelta.classList.remove('hidden');
+
+      // Highlight options & place YOU / OPPONENT badges
+      const btns = Array.from(els.optionsContainer.querySelectorAll('.opt-btn'));
+      btns.forEach((btn, i) => {
+        btn.disabled = true;
+        const badgeContainer = btn.querySelector('.opt-badges');
+        badgeContainer.innerHTML = '';
+
+        const isCorrectOpt = i === correctIdx;
+        const isPlayerPick = i === playerChoice;
+        const isOppPick = i === oppChoice;
+
+        if (isCorrectOpt) {
+          btn.className = 'opt-btn w-full text-left px-3.5 py-3.5 rounded-xl border-2 border-emerald-400 bg-emerald-500/15 text-sm font-bold text-emerald-200 flex items-center justify-between gap-2';
+        } else if (isPlayerPick || isOppPick) {
+          btn.className = 'opt-btn w-full text-left px-3.5 py-3.5 rounded-xl border border-rose-400 bg-rose-500/15 text-sm font-semibold text-rose-200 flex items-center justify-between gap-2';
+        } else {
+          btn.className = 'opt-btn w-full text-left px-3.5 py-3.5 rounded-xl border border-[#1d222e] bg-[#12161e] text-sm font-medium text-slate-500 flex items-center justify-between gap-2';
+        }
+
+        if (isPlayerPick) {
+          const b = document.createElement('span');
+          b.className = `text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white text-[#0a0c10] pop-in`;
+          b.textContent = 'YOU';
+          badgeContainer.appendChild(b);
+        }
+        if (isOppPick) {
+          const b = document.createElement('span');
+          b.className = `text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-400 text-[#0a0c10] pop-in`;
+          b.textContent = 'OPP';
+          badgeContainer.appendChild(b);
+        }
+      });
+
+      els.playerLockBadge.classList.add('hidden');
+      els.oppLockBadge.classList.add('hidden');
+      // Hide progress bar completely during reveal
+      els.progressSection.classList.add('hidden');
+      els.revealBanner.classList.remove('hidden');
+
+      if (playerChoice === null) {
+        els.revealSummaryText.textContent = `Time's up — You +0 · ${sideMeta(oppSide).label} +${oPts}`;
+      } else {
+        els.revealSummaryText.textContent = `You +${pPts} · ${sideMeta(oppSide).label} +${oPts}`;
+      }
+
+      // Silent 3-second reveal pause with no timer or progress bar
+      revealTimeout = setTimeout(() => {
+        revealTimeout = null;
+        currentIndex++;
+        if (currentIndex < QUESTIONS_PER_MATCH) {
+          startQuestion();
+        } else {
+          finishMatch();
+        }
+      }, REVEAL_PAUSE_SEC * 1000);
+    }
+
+    // ---- FINAL RESULTS & STATS UPDATE ----
+    function finishMatch() {
+      clearTimers();
+
+      const didWin = playerTotal > oppTotal;
+      const isDraw = playerTotal === oppTotal;
+
+      // Update fair Win Rate % (only valid_rounds & wins; no cumulative points)
+      ['allTime', 'daily'].forEach(scope => {
+        stats[scope][playerSide].valid_rounds += 1;
+        if (didWin) {
+          stats[scope][playerSide].wins += 1;
+        }
+      });
+      saveStats();
+      renderBoard();
+
+      // Render result view
+      els.quizView.classList.add('hidden');
+      els.resultView.classList.remove('hidden');
+
+      els.finalPlayerScore.textContent = playerTotal;
+      els.finalOppScore.textContent = oppTotal;
+      els.finalOppLabel.textContent = sideMeta(oppSide).label;
+
+      if (didWin) {
+        els.resultBadge.textContent = 'Victory';
+        els.resultBadge.className = 'inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        els.resultSubtext.textContent = `You beat ${sideMeta(oppSide).label} (anonymous). Win Rate % updated for ${sideMeta(playerSide).label}.`;
+      } else if (isDraw) {
+        els.resultBadge.textContent = 'Draw';
+        els.resultBadge.className = 'inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-2 bg-slate-500/15 text-slate-300 border border-slate-500/30';
+        els.resultSubtext.textContent = `Tied against ${sideMeta(oppSide).label} (anonymous). Counted as a valid round.`;
+      } else {
+        els.resultBadge.textContent = 'Defeat';
+        els.resultBadge.className = 'inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-2 bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        els.resultSubtext.textContent = `${sideMeta(oppSide).label} (anonymous) took this match. Win Rate % updated.`;
+      }
+
+      els.breakdownList.innerHTML = '';
+      roundHistory.forEach(r => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between py-2 tabular-nums';
+        row.innerHTML = `
+          <span class="font-bold text-slate-400">Q${r.qNum}</span>
+          <span class="font-semibold ${r.pCorrect ? 'text-emerald-400' : 'text-rose-400'}">+${r.pPts} <span class="text-slate-500 font-normal">/ ${r.pTime}</span></span>
+          <span class="font-semibold ${r.oCorrect ? 'text-emerald-400' : 'text-rose-400'}">+${r.oPts} <span class="text-slate-500 font-normal">/ ${r.oTime}</span></span>
+        `;
+        els.breakdownList.appendChild(row);
+      });
+    }
+
+    // ---- EVENT LISTENERS ----
+    els.toggleAllTime.addEventListener('click', () => {
+      timeframe = 'allTime';
+      els.toggleAllTime.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors bg-[#232936] text-white';
+      els.toggleToday.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors text-slate-400 hover:text-slate-200';
+      renderBoard();
+    });
+
+    els.toggleToday.addEventListener('click', () => {
+      timeframe = 'daily';
+      els.toggleToday.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors bg-[#232936] text-white';
+      els.toggleAllTime.className = 'px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors text-slate-400 hover:text-slate-200';
+      renderBoard();
+    });
+
+    els.sideBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (localStorage.getItem(SIDE_LOCK_KEY)) return;
+        selectedSide = btn.dataset.side;
+        renderSideSelection();
+      });
+    });
+
+    els.playMatchBtn.addEventListener('click', startMatchmaking);
+
+    els.playAgainBtn.addEventListener('click', () => {
+      clearTimers();
+      els.resultView.classList.add('hidden');
+      els.landingView.classList.remove('hidden');
+      renderSideSelection();
+    });
+
+    els.copyShareBtn.addEventListener('click', () => {
+      const mWR = winRate(stats.allTime.men);
+      const wWR = winRate(stats.allTime.women);
+      const outcome = playerTotal > oppTotal ? 'Won' : (playerTotal === oppTotal ? 'Tied' : 'Lost');
+      const text = `Side vs. Side (1v1 Trivia)\n${outcome} ${playerTotal} – ${oppTotal} (vs ${sideMeta(oppSide).label})\nGlobal Win Rate: Men ${mWR}% vs Women ${wWR}%`;
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Share card copied!');
+      } catch {
+        showToast('Could not copy');
+      }
+      document.body.removeChild(ta);
+    });
+
+    // ---- INIT ----
+    renderBoard();
+    renderSideSelection();
+  </script>
+</body>
+</html>
